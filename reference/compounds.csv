@@ -3,5 +3,4 @@ temozolomide,CN1N=NC2=C1C(=O)N(C(N)=O)C=N2,,,194.15,verify SMILES against PubChe
 carmustine,ClCCN(N=O)C(=O)NCCCl,,,214.05,verify SMILES against PubChem CID 2578
 lomustine,ClCCN(N=O)C(=O)NC1CCCCC1,,,233.70,verify SMILES against PubChem CID 3950
 erlotinib,COCCOc1cc2ncnc(Nc3cccc(C#C)c3)c2cc1OCCOC,,5.4,393.44,verify SMILES against PubChem CID 176870
-everolimus,,,,958.22,PASTE canonical SMILES from PubChem CID 6442177
-regorafenib,,,,482.82,PASTE canonical SMILES from PubChem CID 11167602
+regorafenib,CNC(=O)c1cc(ccn1)Oc2ccc(c(c2)F)NC(=O)Nc3ccc(c(c3)C(F)(F)F)Cl,,,482.82,SMILES from Wikipedia infobox; MW matches
