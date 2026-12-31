@@ -144,7 +144,7 @@ class PopResult:
 
 def simulate_populations(state0, p, patient, dx, days, events=None,
                          controller=None, tensor=None, dt=None,
-                         record_every_days=10.0):
+                         record_every_days=10.0, drug_score=None):
     """Run both populations forward under treatment.
 
     Two ways to drive treatment:
@@ -155,9 +155,20 @@ def simulate_populations(state0, p, patient, dx, days, events=None,
                    temozolomide that day. This is how adaptive therapy is
                    expressed: dosing responds to tumour burden instead of
                    following a calendar.
+
+    `drug_score` — a CNS MPO score. When given, chemotherapy kill varies
+                   in space according to blood-brain-barrier penetration
+                   instead of acting uniformly everywhere.
     """
     from .metrics import burden as burden_of, equivalent_radius
+    from .pharmacology import spatial_survival
     from .treatment import lq_survival, planning_target_mask, tmz_survival
+
+    def chemo_survival(state):
+        """Uniform, or spatially varying when a drug score is supplied."""
+        if drug_score is None:
+            return tmz_survival(patient.tmz)
+        return spatial_survival(state.total, patient.tmz.k, drug_score)
 
     events = events or []
     if dt is None:
@@ -197,8 +208,7 @@ def simulate_populations(state0, p, patient, dx, days, events=None,
                     p.rt_sensitivity, mask=target,
                 )
             elif ev.kind == "tmz":
-                st = apply_kill(st, tmz_survival(patient.tmz),
-                                p.tmz_sensitivity)
+                st = apply_kill(st, chemo_survival(st), p.tmz_sensitivity)
             ei += 1
 
         # feedback-driven dosing, decided once per whole day
@@ -207,8 +217,7 @@ def simulate_populations(state0, p, patient, dx, days, events=None,
             if day > last_decision_day:
                 last_decision_day = day
                 if controller(day, st, baseline_cells):
-                    st = apply_kill(st, tmz_survival(patient.tmz),
-                                    p.tmz_sensitivity)
+                    st = apply_kill(st, chemo_survival(st), p.tmz_sensitivity)
                     tmz_days.append(day)
 
         times.append(t)
