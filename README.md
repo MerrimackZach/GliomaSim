@@ -45,6 +45,12 @@ stem-like resistant — sharing one carrying capacity. The resistant
 population divides more slowly but largely survives treatment, so
 maximal therapy selects for it.
 
+**Drug delivery.** Molecular descriptors are scored for central-nervous-
+system penetration, and that score sets how much drug effect reaches
+tissue behind an intact blood-brain barrier. In the enhancing core the
+barrier is disrupted and delivery is high; across the invasive margin it
+falls to whatever the compound's penetration allows.
+
 ## Status
 
 **v1 — isotropic invasion and standard of care — complete**
@@ -69,6 +75,15 @@ maximal therapy selects for it.
 - [x] Adaptive therapy controller with hysteresis band
 - [ ] Virtual patient cohort
 - [ ] Sensitivity analysis across the parameter ranges
+
+**v4 — molecular screening — partly complete**
+
+- [x] CNS MPO scoring from molecular descriptors
+- [x] Descriptors computed from SMILES with RDKit, cross-checked
+      against reference molecular weights
+- [x] Barrier-limited, spatially varying drug delivery
+- [ ] P-glycoprotein efflux prediction
+- [ ] Target potency from ChEMBL bioactivity data
 
 ## Findings so far
 
@@ -101,6 +116,34 @@ containment thresholds.
 
 ![Adaptive therapy](figures/adaptive_therapy.png)
 
+**Penetration predicts which drugs work, and the model recovers that
+without being told.** Scoring five compounds on molecular descriptors
+alone, then running each through the tissue model with barrier-limited
+delivery:
+
+| compound | CNS MPO | time to progression |
+|---|---|---|
+| carmustine | 5.83 | 340 d |
+| lomustine | 5.71 | 333 d |
+| temozolomide | 5.21 | 308 d |
+| erlotinib | 4.68 | 286 d |
+| regorafenib | 2.21 | 194 d |
+| *uniform delivery (barrier ignored)* | *--* | *389 d* |
+
+The three compounds at the top are the drugs actually used in
+glioblastoma; the two below them are agents that failed in trials. The
+model is given only molecular weight, lipophilicity, polar surface area
+and hydrogen-bond donor count. Every compound underperforms the
+barrier-free baseline, because the invasive margin never receives full
+exposure.
+
+Erlotinib is a deliberate false positive and the most informative entry:
+it scores well on passive-diffusion grounds yet failed clinically,
+because it is a P-glycoprotein efflux substrate. CNS MPO cannot see
+transporters. It is kept in the set for exactly that reason.
+
+![Drug screening](figures/drug_screening.png)
+
 A note on method: anisotropy was expected to make the radiation margin
 matter, measured by time to progression. It did not — both models
 saturate at 10 mm, because a uniform margin expands in every direction
@@ -117,6 +160,10 @@ wrong and the first metric was the wrong one.
   focal therapy are inherently three-dimensional.
 - White-matter tracts are synthetic, not patient DTI.
 - No immune compartment, no oedema, no mass effect, no angiogenesis.
+- CNS MPO models passive diffusion only. It is blind to efflux
+  transporters, active uptake and metabolism, and the mapping from score
+  to brain exposure here is a ranking heuristic, not a
+  pharmacokinetic estimate.
 - This model predicts *relative* outcomes between schedules for virtual
   patients built from population-level parameters. It is a research and
   educational project. It is **not clinical decision support** and is not
@@ -133,7 +180,7 @@ pip install -r requirements.txt
 ## Usage
 
 ```bash
-python3 -m pytest tests/ -q            # 16 tests
+python3 -m pytest tests/ -q            # 24 tests
 
 python scripts/run_growth.py           # growth + wave-speed validation
 python scripts/make_animations.py      # 2D and 3D-surface animations
@@ -141,7 +188,13 @@ python scripts/compare_treatments.py   # standard of care scenarios
 python scripts/schedule_experiments.py # protocol and margin comparison
 python scripts/anisotropic_invasion.py # tract-following invasion
 python scripts/adaptive_therapy.py     # adaptive vs continuous dosing
+python scripts/drug_screening.py       # CNS penetration and delivery
+python scripts/rebuild_compounds.py    # recompute descriptors from SMILES
 ```
+
+`rebuild_compounds.py` regenerates `src/gliomasim/compounds.py` from
+`reference/compounds.csv`. Edit the CSV, not the module. Add `--write`
+to apply; it refuses to write while any compound fails its mass check.
 
 Figures are written to `figures/`.
 
@@ -155,9 +208,12 @@ src/gliomasim/
     treatment.py     linear-quadratic radiotherapy, temozolomide, schedules
     protocols.py     named protocol variants, biologically effective dose
     populations.py   two-population resistance model and controllers
+    pharmacology.py  CNS MPO scoring and barrier-limited delivery
+    compounds.py     generated compound set (do not edit by hand)
     simulation.py    growth and treatment combined
     metrics.py       burden, visible area, equivalent radius
     viz.py           animations
+reference/           compound SMILES and reference masses
 scripts/             runnable experiments
 tests/               property tests for the solver and treatment models
 ```
